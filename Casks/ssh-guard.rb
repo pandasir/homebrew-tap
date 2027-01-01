@@ -1,8 +1,8 @@
 cask "ssh-guard" do
   arch arm: "arm64"
 
-  version "1.3.7"
-  sha256 "39d70338396eadc848703c7dc8111c1279dcbd58f06bd236a800bf178fc49cd0"
+  version "1.7.0"
+  sha256 "06aab430e8c8a4030748939a71ffffb4dc87f214fb18a0f3ae6b3b8d67bb09a9"
 
   url "https://github.com/pandasir/ssh-guard/releases/download/v#{version}/SSH-Guard-macOS-arm64.dmg"
   name "SSH-Guard"
