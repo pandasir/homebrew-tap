@@ -1,15 +1,15 @@
 cask "ssh-guard" do
-  arch arm: "arm64"
+  arch arm: "arm64", intel: "amd64"
 
-  version "1.7.1"
-  sha256 "479d9101f92055ab0c9b9fa2f5319e85cdf5f5820f0835f72e6800549060e294"
+  version "1.7.2"
+  sha256 arm:   "bb9d9eb6c7bd4b0d2eaff1216c4234471576b203db24250fb4d8161d486b71a3",
+         intel: "58ef416b1c665aa594bb67572944c257930a4410fa05e8ce5840e3ffe3784408"
 
-  url "https://github.com/pandasir/ssh-guard/releases/download/v#{version}/SSH-Guard-macOS-arm64.dmg"
+  url "https://github.com/pandasir/ssh-guard/releases/download/v#{version}/SSH-Guard-macOS-#{arch}.dmg"
   name "SSH-Guard"
   desc "Local-first zero-trust native SSH desktop client"
   homepage "https://pandasir.github.io/ssh-guard/"
 
-  depends_on arch: :arm64
   depends_on macos: :ventura
 
   app "SSH-Guard.app"

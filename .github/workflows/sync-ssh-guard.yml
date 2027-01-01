@@ -20,7 +20,6 @@ jobs:
       - name: Verify release and update Casks/ssh-guard.rb
         env:
           GH_TOKEN: ${{ github.token }}
-          ASSET: SSH-Guard-macOS-arm64.dmg
           MANIFEST: Casks/ssh-guard.rb
         run: |
           set -euo pipefail
@@ -28,23 +27,40 @@ jobs:
           tag=$(jq -er '.tag_name' <<< "$release")
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           version=${tag#v}
-          digest=$(jq -er --arg name "$ASSET" '.assets[] | select(.name == $name) | .digest' <<< "$release")
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-          sha=${digest#sha256:}
           gh release download "$tag" -R pandasir/ssh-guard -p SHA256SUMS.txt -O "$RUNNER_TEMP/SHA256SUMS.txt"
-          grep -Fxq "$sha  $ASSET" "$RUNNER_TEMP/SHA256SUMS.txt"
+
+          verified_sha() {
+            local asset=$1 digest checksum
+            digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest' <<< "$release") || return 1
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || return 1
+            checksum=$(awk -v name="$asset" '$2 == name {print}' "$RUNNER_TEMP/SHA256SUMS.txt") || return 1
+            if [[ "$checksum" != "${digest#sha256:}  $asset" ]]; then
+              echo "Missing or inconsistent SHA256SUMS.txt entry for $asset" >&2
+              return 1
+            fi
+            printf '%s\n' "${digest#sha256:}"
+          }
+          arm_sha=$(verified_sha SSH-Guard-macOS-arm64.dmg)
+          intel_sha=$(verified_sha SSH-Guard-macOS-amd64.dmg)
 
           current=$(awk -F'"' '/^  version "/ {print $2}' "$MANIFEST")
-          sed -E "s/^  version .*/  version \"$version\"/; s/^  sha256 .*/  sha256 \"$sha\"/" "$MANIFEST" > "$RUNNER_TEMP/ssh-guard.rb"
-          mv "$RUNNER_TEMP/ssh-guard.rb" "$MANIFEST"
-          grep -Fxq "  version \"$version\"" "$MANIFEST"
-          grep -Fxq "  sha256 \"$sha\"" "$MANIFEST"
-          ruby -c "$MANIFEST"
+          dpkg --compare-versions "$version" ge "$current"
+          candidate="$RUNNER_TEMP/ssh-guard.rb"
+          sed -E \
+            -e "s/^  version .*/  version \"$version\"/" \
+            -e "s/^  sha256 arm: .*/  sha256 arm:   \"$arm_sha\",/" \
+            -e "s/^         intel: .*/         intel: \"$intel_sha\"/" \
+            "$MANIFEST" > "$candidate"
+          grep -Fxq '  arch arm: "arm64", intel: "amd64"' "$candidate"
+          grep -Fxq "  version \"$version\"" "$candidate"
+          grep -Fxq "  sha256 arm:   \"$arm_sha\"," "$candidate"
+          grep -Fxq "         intel: \"$intel_sha\"" "$candidate"
+          ruby -c "$candidate"
+          mv "$candidate" "$MANIFEST"
           if git diff --quiet -- "$MANIFEST"; then
             echo "SSH-Guard $version is current."
             exit 0
           fi
-          dpkg --compare-versions "$version" ge "$current"
           test "$(gh api repos/pandasir/ssh-guard/releases/latest --jq .tag_name)" = "$tag"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
